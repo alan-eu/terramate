@@ -45,6 +45,7 @@ func (c *testCLI) Engine() *engine.Engine     { return c.engine }
 func (c *testCLI) Reload(ctx context.Context) error {
 	return c.engine.ReloadConfig(ctx)
 }
+func (c *testCLI) LogFmt() string { return "console" }
 
 var _ commands.CLI = (*testCLI)(nil)
 

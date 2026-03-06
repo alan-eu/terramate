@@ -4,6 +4,7 @@
 package printer
 
 import (
+	"encoding/json"
 	stderrors "errors"
 	"fmt"
 	"os"
@@ -135,5 +136,139 @@ func TestPrinterErrorWithDetails(t *testing.T) {
 				t.Errorf("unexpected result, want: %s, got %s", tc.want, got)
 			}
 		})
+	}
+}
+
+func TestPrinterJSONPrintln(t *testing.T) {
+	buf := new(strings.Builder)
+	p := NewPrinter(buf)
+	p.SetLogFmt("json")
+	p.Println("hello world")
+
+	msg := parseJSONLine(t, buf.String())
+	assertEqual(t, "hello world", msg.Message)
+	assertEqual(t, "info", msg.Level)
+	assertEqual(t, "terramate", msg.Source)
+	if msg.Time == 0 {
+		t.Error("expected non-zero time")
+	}
+}
+
+func TestPrinterJSONPrintf(t *testing.T) {
+	buf := new(strings.Builder)
+	p := NewPrinter(buf)
+	p.SetLogFmt("json")
+	p.Printf("hello %s", "world")
+
+	msg := parseJSONLine(t, buf.String())
+	assertEqual(t, "hello world", msg.Message)
+	assertEqual(t, "info", msg.Level)
+}
+
+func TestPrinterJSONWarn(t *testing.T) {
+	buf := new(strings.Builder)
+	p := NewPrinter(buf)
+	p.SetLogFmt("json")
+	p.Warn("something is wrong")
+
+	msg := parseJSONLine(t, buf.String())
+	assertEqual(t, "something is wrong", msg.Message)
+	assertEqual(t, "warn", msg.Level)
+}
+
+func TestPrinterJSONError(t *testing.T) {
+	buf := new(strings.Builder)
+	p := NewPrinter(buf)
+	p.SetLogFmt("json")
+	p.Error(stderrors.New("bad thing happened"))
+
+	msg := parseJSONLine(t, buf.String())
+	assertEqual(t, "bad thing happened", msg.Message)
+	assertEqual(t, "error", msg.Level)
+}
+
+func TestPrinterJSONSuccess(t *testing.T) {
+	buf := new(strings.Builder)
+	p := NewPrinter(buf)
+	p.SetLogFmt("json")
+	p.Success("all good")
+
+	msg := parseJSONLine(t, buf.String())
+	assertEqual(t, "all good", msg.Message)
+	assertEqual(t, "info", msg.Level)
+}
+
+func TestPrinterJSONErrorWithDetails(t *testing.T) {
+	buf := new(strings.Builder)
+	p := NewPrinter(buf)
+	p.SetLogFmt("json")
+	p.ErrorWithDetails("parsing failed", stderrors.New("unexpected token"))
+
+	lines := strings.Split(strings.TrimSpace(buf.String()), "\n")
+	if len(lines) != 2 {
+		t.Fatalf("expected 2 JSON lines, got %d: %q", len(lines), buf.String())
+	}
+
+	msg1 := parseJSONLine(t, lines[0])
+	assertEqual(t, "parsing failed", msg1.Message)
+	assertEqual(t, "error", msg1.Level)
+
+	msg2 := parseJSONLine(t, lines[1])
+	assertEqual(t, "unexpected token", msg2.Message)
+	assertEqual(t, "error", msg2.Level)
+}
+
+func TestPrinterJSONWarnWithDetails(t *testing.T) {
+	buf := new(strings.Builder)
+	p := NewPrinter(buf)
+	p.SetLogFmt("json")
+	p.WarnWithDetails("something fishy", stderrors.New("details here"))
+
+	lines := strings.Split(strings.TrimSpace(buf.String()), "\n")
+	if len(lines) != 2 {
+		t.Fatalf("expected 2 JSON lines, got %d: %q", len(lines), buf.String())
+	}
+
+	msg1 := parseJSONLine(t, lines[0])
+	assertEqual(t, "something fishy", msg1.Message)
+	assertEqual(t, "warn", msg1.Level)
+
+	msg2 := parseJSONLine(t, lines[1])
+	assertEqual(t, "details here", msg2.Message)
+	assertEqual(t, "warn", msg2.Level)
+}
+
+func TestPrintersSetLogFmt(t *testing.T) {
+	stdoutBuf := new(strings.Builder)
+	stderrBuf := new(strings.Builder)
+	ps := Printers{
+		Stdout: NewPrinter(stdoutBuf),
+		Stderr: NewPrinter(stderrBuf),
+	}
+	ps.SetLogFmt("json")
+
+	ps.Stdout.Println("stdout message")
+	ps.Stderr.Println("stderr message")
+
+	msg1 := parseJSONLine(t, stdoutBuf.String())
+	assertEqual(t, "stdout message", msg1.Message)
+
+	msg2 := parseJSONLine(t, stderrBuf.String())
+	assertEqual(t, "stderr message", msg2.Message)
+}
+
+func parseJSONLine(t *testing.T, line string) jsonMessage {
+	t.Helper()
+	var msg jsonMessage
+	if err := json.Unmarshal([]byte(strings.TrimSpace(line)), &msg); err != nil {
+		t.Fatalf("failed to parse JSON line %q: %v", line, err)
+	}
+	return msg
+}
+
+func assertEqual(t *testing.T, want, got string) {
+	t.Helper()
+	if want != got {
+		t.Errorf("want %q, got %q", want, got)
 	}
 }

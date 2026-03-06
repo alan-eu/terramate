@@ -50,6 +50,9 @@ type CLI interface {
 	// Reload reloads the engine config and re-runs post-init hooks.
 	// Must only be called by commands that have the engine requirement.
 	Reload(ctx context.Context) error
+
+	// LogFmt returns the configured log format ("console", "text", or "json").
+	LogFmt() string
 }
 
 // RequirementsList allows to return multiple requirements from Command.Requirements().

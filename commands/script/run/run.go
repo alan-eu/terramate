@@ -70,6 +70,7 @@ type Spec struct {
 	stdout io.Writer
 	stderr io.Writer
 	stdin  io.Reader
+	logFmt string
 }
 
 // Name returns the name of the script run command.
@@ -88,6 +89,7 @@ func (s *Spec) Exec(ctx context.Context, cli commands.CLI) error {
 	s.workingDir = cli.WorkingDir()
 	s.engine = cli.Engine()
 	s.printers = cli.Printers()
+	s.logFmt = cli.LogFmt()
 	s.stdout = cli.Stdout()
 	s.stderr = cli.Stderr()
 	s.stdin = cli.Stdin()
@@ -264,6 +266,7 @@ func (s *Spec) Exec(ctx context.Context, cli commands.CLI) error {
 		Stdout:          s.stdout,
 		Stderr:          s.stderr,
 		Stdin:           s.stdin,
+		LogFmt:          s.logFmt,
 		Hooks: &engine.Hooks{
 			Before: func(e *engine.Engine, run engine.StackCloudRun) {
 				cloudsync.BeforeRun(e, run, &s.state)

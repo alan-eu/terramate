@@ -85,6 +85,8 @@ func (m *mockCLI) Version() string {
 	return "dev"
 }
 
+func (m *mockCLI) LogFmt() string { return "console" }
+
 func (m *mockCLI) Reload(_ context.Context) error {
 	return nil
 }

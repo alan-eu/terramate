@@ -91,6 +91,10 @@ type RunAllOptions struct {
 	Stderr io.Writer
 	Stdin  io.Reader
 
+	// LogFmt is the log format ("console", "text", or "json").
+	// When set to "json", child process output is wrapped as JSON objects.
+	LogFmt string
+
 	Hooks *Hooks
 }
 
@@ -471,13 +475,30 @@ func (e *Engine) RunAll(
 			cmd.Stderr = opts.Stderr
 			waitForBuffersFunc := func() {}
 
+			// Wrap child process output in JSON when --log-fmt=json.
+			if opts.LogFmt == "json" {
+				stackStr := run.Stack.Dir.String()
+				jsonStdout := printer.NewJSONLineWriter(cmd.Stdout, "stdout", stackStr, cmdStr)
+				jsonStderr := printer.NewJSONLineWriter(cmd.Stderr, "stderr", stackStr, cmdStr)
+				cmd.Stdout = jsonStdout
+				cmd.Stderr = jsonStderr
+				waitForBuffersFunc = func() {
+					_ = jsonStdout.Close()
+					_ = jsonStderr.Close()
+				}
+			}
+
 			// In case of cloud sync or parallel, use line buffering for output of child commands
 			// so they can interleave.
 			if isCloudSync || opts.Parallel > 1 {
+				flushJSON := waitForBuffersFunc
 				outputBuffers := cloud.NewBufferGroup(logSyncer)
 				cmd.Stdout = outputBuffers.NewBuffer(resources.StdoutLogChannel, cmd.Stdout)
 				cmd.Stderr = outputBuffers.NewBuffer(resources.StderrLogChannel, cmd.Stderr)
-				waitForBuffersFunc = func() { outputBuffers.Wait() }
+				waitForBuffersFunc = func() {
+					outputBuffers.Wait()
+					flushJSON()
+				}
 			}
 
 			opts.Hooks.Before(e, cloudRun)

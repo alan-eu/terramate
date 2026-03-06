@@ -98,6 +98,7 @@ type state struct {
 	output  out.O
 	wd      string
 	uimode  engine.UIMode
+	logFmt  string
 }
 
 // Option is a function that modifies the CLI behavior.
@@ -241,12 +242,23 @@ func (c *CLI) Stderr() io.Writer { return c.state.stderr }
 // Stdin returns the stdout writer.
 func (c *CLI) Stdin() io.Reader { return c.state.stdin }
 
+// LogFmt returns the configured log format ("console", "text", or "json").
+func (c *CLI) LogFmt() string { return c.state.logFmt }
+
 func (c *CLI) initLogging(parsedArgs *FlagSpec) error {
 	// Called again with parsed parameters.
 	err := ConfigureLogging(parsedArgs.LogLevel, parsedArgs.LogFmt,
 		parsedArgs.LogDestination, c.state.stdout, c.state.stderr)
 	if err != nil {
 		return err
+	}
+
+	c.state.logFmt = parsedArgs.LogFmt
+
+	// Configure printers for JSON mode.
+	if parsedArgs.LogFmt == "json" {
+		c.printers.SetLogFmt("json")
+		printer.DefaultPrinters.SetLogFmt("json")
 	}
 
 	c.state.verbose = parsedArgs.Verbose
